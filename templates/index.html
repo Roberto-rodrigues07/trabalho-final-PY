@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ loja }} - Gestão de Stock</title>
+    <style>
+        :root {
+            --primaria: #b8336a;
+            --primaria-escura: #8f224f;
+            --fundo: #f8f5f7;
+            --cartao: #ffffff;
+            --texto: #2b2428;
+            --borda: #e6dce1;
+            --alerta: #d9534f;
+            --sucesso: #2e7d32;
+        }
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { margin: 0; background: var(--fundo); color: var(--texto); }
+        header {
+            background: linear-gradient(135deg, var(--primaria), var(--primaria-escura));
+            color: white;
+            padding: 20px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        header h1 { margin: 0; font-size: 1.5rem; }
+        .container { max-width: 1200px; margin: 24px auto; padding: 0 16px; }
+        .resumo {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .card-kpi {
+            background: var(--cartao);
+            padding: 18px;
+            border-radius: 10px;
+            border: 1px solid var(--borda);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+        }
+        .card-kpi span { font-size: 0.85rem; color: #6c5b63; display: block; }
+        .card-kpi strong { font-size: 1.5rem; color: var(--primaria); margin-top: 4px; display: block; }
+        .painel {
+            background: var(--cartao);
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid var(--borda);
+            margin-bottom: 24px;
+        }
+        .barra-filtros {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            justify-content: space-between;
+        }
+        input, select, button {
+            padding: 9px 12px;
+            border-radius: 6px;
+            border: 1px solid var(--borda);
+            font-size: 0.95rem;
+        }
+        button, .btn {
+            background: var(--primaria);
+            color: white;
+            border: none;
+            cursor: pointer;
+            text-decoration: none;
+            font-weight: 600;
+            display: inline-block;
+            padding: 9px 14px;
+            border-radius: 6px;
+        }
+        button:hover, .btn:hover { background: var(--primaria-escura); }
+        .btn-secundario { background: #5c5358; }
+        .btn-saida { background: #c0392b; padding: 6px 10px; font-size: 0.85rem; }
+        .btn-entrada { background: #27ae60; padding: 6px 10px; font-size: 0.85rem; }
+        table { width: 100%; border-collapse: collapse; margin-top: 14px; }
+        th, td { padding: 11px 10px; text-align: left; border-bottom: 1px solid var(--borda); font-size: 0.92rem; }
+        th { background: #f2eaee; font-weight: 600; }
+        .badge-alerta { background: #fdecea; color: var(--alerta); padding: 3px 8px; border-radius: 12px; font-weight: bold; font-size: 0.8rem; }
+        .badge-ok { background: #e8f5e9; color: var(--sucesso); padding: 3px 8px; border-radius: 12px; font-weight: bold; font-size: 0.8rem; }
+        .flash { padding: 12px 16px; border-radius: 8px; margin-bottom: 18px; font-weight: 500; }
+        .flash.sucesso { background: #e8f5e9; color: #1b5e20; border: 1px solid #a5d6a7; }
+        .flash.erro { background: #fdecea; color: #b71c1c; border: 1px solid #ef9a9a; }
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+        .mov-form { display: inline-flex; gap: 4px; align-items: center; }
+        .mov-form input { width: 58px; padding: 5px; text-align: center; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div>
+        <h1>{{ loja }}</h1>
+        <small>Painel Web de Gestão de Inventário ({{ total_catalogo }} itens no catálogo)</small>
+    </div>
+    <a href="{{ url_for('exportar_csv', limite=2) }}" class="btn btn-secundario">⬇ Exportar CSV Stock Baixo</a>
+</header>
+
+<div class="container">
+
+    {% with mensagens = get_flashed_messages(with_categories=true) %}
+        {% if mensagens %}
+            {% for categoria, texto in mensagens %}
+                <div class="flash {{ categoria }}">{{ texto }}</div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <div class="resumo">
+        <div class="card-kpi">
+            <span>Unidades na Vista Atual</span>
+            <strong>{{ unidades_totais }} un.</strong>
+        </div>
+        <div class="card-kpi">
+            <span>Valor Total em Stock</span>
+            <strong>{{ "%.2f"|format(valor_total) }} €</strong>
+        </div>
+        <div class="card-kpi">
+            <span>Itens em Alerta (≤ 2 un.)</span>
+            <strong style="color: var(--alerta);">{{ total_alerta }} itens</strong>
+        </div>
+    </div>
+
+    <!-- Cadastrar Novo Produto -->
+    <div class="painel">
+        <h3 style="margin-top:0;">+ Cadastrar Novo Produto</h3>
+        <form action="{{ url_for('cadastrar') }}" method="POST" class="form-grid">
+            <input type="text" name="secao" placeholder="Secção (ex: cabelo, pele)" required>
+            <input type="text" name="codigo_barras" placeholder="Código de barras">
+            <input type="text" name="nome" placeholder="Nome do produto *" required>
+            <input type="text" name="categoria" placeholder="Marca / Categoria">
+            <input type="text" name="preco_eur" placeholder="Preço (€) ex: 19.90" required>
+            <input type="number" name="quantidade_estoque" placeholder="Qtd inicial" min="0" value="1">
+            <button type="submit">Guardar Produto</button>
+        </form>
+    </div>
+
+    <!-- Filtros e Tabela -->
+    <div class="painel">
+        <div class="barra-filtros">
+            <form method="GET" action="{{ url_for('index') }}" style="display:flex; gap:8px; flex-wrap:wrap;">
+                <select name="secao" onchange="this.form.submit()">
+                    <option value="todas" {% if secao_filtro == 'todas' %}selected{% endif %}>Todas as secções</option>
+                    {% for sec in nomes_secoes %}
+                        <option value="{{ sec }}" {% if secao_filtro == sec.lower() %}selected{% endif %}>
+                            {{ sec|capitalize }}
+                        </option>
+                    {% endfor %}
+                </select>
+                <input type="text" name="busca" value="{{ termo_busca }}" placeholder="Pesquisar nome ou código...">
+                <button type="submit">Filtrar</button>
+                {% if termo_busca or secao_filtro != 'todas' %}
+                    <a href="{{ url_for('index') }}" class="btn btn-secundario">Limpar</a>
+                {% endif %}
+            </form>
+        </div>
+
+        <div style="overflow-x:auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Secção</th>
+                        <th>Cód. Barras</th>
+                        <th>Produto</th>
+                        <th>Classe / Detalhe</th>
+                        <th>Preço</th>
+                        <th>Stock</th>
+                        <th>Movimentar</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for secao, p in produtos_exibidos %}
+                    <tr>
+                        <td>{{ secao|capitalize }}</td>
+                        <td>{{ p.codigo_barras or p.codigo }}</td>
+                        <td><strong>{{ p.nome }}</strong></td>
+                        <td>{{ p.obter_detalhe_especifico() }}</td>
+                        <td>{{ "%.2f"|format(p.preco_eur) }} €</td>
+                        <td>
+                            {% if p.esta_em_alerta %}
+                                <span class="badge-alerta">{{ p.quantidade_estoque }} un.</span>
+                            {% else %}
+                                <span class="badge-ok">{{ p.quantidade_estoque }} un.</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <form action="{{ url_for('movimentar_estoque') }}" method="POST" class="mov-form">
+                                <input type="hidden" name="codigo" value="{{ p.codigo }}">
+                                <input type="number" name="quantidade" value="1" min="1">
+                                <button type="submit" name="tipo" value="saida" class="btn-saida" title="Registar Venda">- Venda</button>
+                                <button type="submit" name="tipo" value="entrada" class="btn-entrada" title="Repor Stock">+ Repor</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" style="text-align:center; padding:20px;">Nenhum produto encontrado.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+</body>
+</html>
